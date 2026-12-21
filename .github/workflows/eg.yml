@@ -1,0 +1,65 @@
+name: eg
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: egress-and-probes
+        run: |
+          echo "START $(date -u)"
+          EIP=$(curl -s -m 10 https://api.ipify.org)
+          echo "EGRESS_IP=$EIP"
+          echo "EGRESS_INFO=$(curl -s -m 10 https://ipinfo.io/$EIP/json)"
+          echo "--- root probes on ALL internal panels (direct origin 129.212.142.60, SNI=vhost) ---"
+          for h in toniks.cardtonic.com harbor.api.cardtonic.com argocd.api.cardtonic.com traefik.api.cardtonic.com authentik.api.cardtonic.com grafana.api.cardtonic.com prometheus.api.cardtonic.com alertmanager.api.cardtonic.com vault.api.cardtonic.com portainer.api.cardtonic.com it-tools.api.cardtonic.com consul.api.cardtonic.com rabbit.api.cardtonic.com percona.api.cardtonic.com kuma.api.cardtonic.com lldap.api.cardtonic.com api.cardtonic.com merchant.cardtonic.com uptime.api.cardtonic.com; do
+            code=$(curl -s -m 20 -k -o /tmp/b -w "%{http_code}" --resolve $h:443:129.212.142.60 "https://$h/")
+            echo "ROOT $h HTTP=$code SIZE=$(wc -c </tmp/b) TITLE=$(grep -oiE '<title>[^<]*' /tmp/b | head -1)"
+          done
+          echo "--- PORTAINER ---"
+          for p in "/api/status" "/api/system/status" "/api/endpoints" "/api/users/admin/check" "/api/users"; do
+            code=$(curl -s -m 20 -k -o /tmp/b -w "%{http_code}" --resolve portainer.api.cardtonic.com:443:129.212.142.60 "https://portainer.api.cardtonic.com$p")
+            echo "portainer$p HTTP=$code SIZE=$(wc -c </tmp/b)"; head -c 1200 /tmp/b; echo
+          done
+          echo "--- CONSUL ---"
+          for p in "/v1/status/leader" "/v1/catalog/services" "/v1/catalog/nodes" "/v1/kv/?keys" "/v1/agent/self"; do
+            code=$(curl -s -m 20 -k -o /tmp/b -w "%{http_code}" --resolve consul.api.cardtonic.com:443:129.212.142.60 "https://consul.api.cardtonic.com$p")
+            echo "consul$p HTTP=$code SIZE=$(wc -c </tmp/b)"; head -c 1500 /tmp/b; echo
+          done
+          echo "--- VAULT ---"
+          for p in "/v1/sys/health" "/v1/sys/seal-status" "/v1/sys/mounts" "/v1/auth/kubernetes/login" ; do
+            code=$(curl -s -m 20 -k -o /tmp/b -w "%{http_code}" --resolve vault.api.cardtonic.com:443:129.212.142.60 "https://vault.api.cardtonic.com$p")
+            echo "vault$p HTTP=$code SIZE=$(wc -c </tmp/b)"; head -c 1200 /tmp/b; echo
+          done
+          echo "--- HARBOR ---"
+          for p in "/api/v2.0/systeminfo" "/api/v2.0/projects" "/c/login" "/api/v2.0/users/current"; do
+            code=$(curl -s -m 20 -k -o /tmp/b -w "%{http_code}" --resolve harbor.api.cardtonic.com:443:129.212.142.60 "https://harbor.api.cardtonic.com$p")
+            echo "harbor$p HTTP=$code SIZE=$(wc -c </tmp/b)"; head -c 1000 /tmp/b; echo
+          done
+          echo "--- GRAFANA ---"
+          for p in "/api/health" "/api/datasources" "/api/org" "/login"; do
+            code=$(curl -s -m 20 -k -o /tmp/b -w "%{http_code}" --resolve grafana.api.cardtonic.com:443:129.212.142.60 "https://grafana.api.cardtonic.com$p")
+            echo "grafana$p HTTP=$code SIZE=$(wc -c </tmp/b)"; head -c 900 /tmp/b; echo
+          done
+          echo "--- PROMETHEUS ---"
+          for p in "/-/healthy" "/api/v1/targets" "/api/v1/status/config"; do
+            code=$(curl -s -m 20 -k -o /tmp/b -w "%{http_code}" --resolve prometheus.api.cardtonic.com:443:129.212.142.60 "https://prometheus.api.cardtonic.com$p")
+            echo "prom$p HTTP=$code SIZE=$(wc -c </tmp/b)"; head -c 900 /tmp/b; echo
+          done
+          echo "--- RABBITMQ MGMT ---"
+          for p in "/api/overview" "/api/whoami"; do
+            code=$(curl -s -m 20 -k -o /tmp/b -w "%{http_code}" --resolve rabbit.api.cardtonic.com:443:129.212.142.60 "https://rabbit.api.cardtonic.com$p")
+            echo "rabbit$p HTTP=$code SIZE=$(wc -c </tmp/b)"; head -c 900 /tmp/b; echo
+          done
+          echo "--- TONIKS ---"
+          for p in "/" "/auth/login" "/login" "/api/health" "/api/v1/users" "/users" "/admin"; do
+            code=$(curl -s -m 20 -k -o /tmp/b -w "%{http_code}" --resolve toniks.cardtonic.com:443:129.212.142.60 "https://toniks.cardtonic.com$p")
+            echo "toniks$p HTTP=$code SIZE=$(wc -c </tmp/b)"; head -c 900 /tmp/b; echo
+          done
+          echo "--- ARGOCD ---"
+          for p in "/api/version" "/api/v1/session/userinfo" "/healthz"; do
+            code=$(curl -s -m 20 -k -o /tmp/b -w "%{http_code}" --resolve argocd.api.cardtonic.com:443:129.212.142.60 "https://argocd.api.cardtonic.com$p")
+            echo "argocd$p HTTP=$code SIZE=$(wc -c </tmp/b)"; head -c 900 /tmp/b; echo
+          done
+          echo "DONE $(date -u)"
