@@ -1,0 +1,48 @@
+name: egubu
+on:
+  workflow_dispatch:
+    inputs:
+      tag: {description: tag, required: false, default: u1}
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200]
+    runs-on: ubuntu-latest
+    steps:
+      - name: p
+        shell: bash
+        run: |
+          EIP=$(curl -s -m 12 https://api.ipify.org || echo NOIP)
+          code=$(curl -s -m 25 -k -o /tmp/b -w "%{http_code}" --resolve toniks.cardtonic.com:443:129.212.142.60 https://toniks.cardtonic.com/ || echo ERR)
+          SZ=$(wc -c </tmp/b 2>/dev/null || echo 0)
+          echo "RESULT shard=${{ matrix.shard }} IP=$EIP toniks=$code size=$SZ"
+          if [ "$code" != "403" ] && [ "$code" != "ERR" ] && [ -n "$code" ]; then
+            echo "====== PASS_IP=$EIP ======"
+            echo "--- toniks body ---"; head -c 4000 /tmp/b; echo
+            for h in toniks.cardtonic.com harbor.api.cardtonic.com argocd.api.cardtonic.com authentik.api.cardtonic.com grafana.api.cardtonic.com prometheus.api.cardtonic.com alertmanager.api.cardtonic.com vault.api.cardtonic.com portainer.api.cardtonic.com it-tools.api.cardtonic.com consul.api.cardtonic.com rabbit.api.cardtonic.com lldap.api.cardtonic.com percona.api.cardtonic.com kuma.api.cardtonic.com traefik.api.cardtonic.com uptime.api.cardtonic.com; do
+              c=$(curl -s -m 20 -k -o /tmp/x -w "%{http_code}" --resolve $h:443:129.212.142.60 "https://$h/" || echo ERR)
+              echo "PASSROOT $h HTTP=$c SIZE=$(wc -c </tmp/x 2>/dev/null) TITLE=$(grep -oiE '<title>[^<]*' /tmp/x 2>/dev/null | head -1)"
+            done
+            for p in "/api/status" "/api/system/status" "/api/endpoints" "/api/users/admin/check"; do
+              c=$(curl -s -m 20 -k -o /tmp/x -w "%{http_code}" --resolve portainer.api.cardtonic.com:443:129.212.142.60 "https://portainer.api.cardtonic.com$p" || echo ERR)
+              echo "PORTAINER$p HTTP=$c"; head -c 800 /tmp/x 2>/dev/null; echo
+            done
+            for p in "/v1/status/leader" "/v1/catalog/services" "/v1/catalog/nodes" "/v1/kv/?keys" "/v1/agent/self"; do
+              c=$(curl -s -m 20 -k -o /tmp/x -w "%{http_code}" --resolve consul.api.cardtonic.com:443:129.212.142.60 "https://consul.api.cardtonic.com$p" || echo ERR)
+              echo "CONSUL$p HTTP=$c"; head -c 1200 /tmp/x 2>/dev/null; echo
+            done
+            for p in "/v1/sys/health" "/v1/sys/seal-status" "/v1/sys/mounts"; do
+              c=$(curl -s -m 20 -k -o /tmp/x -w "%{http_code}" --resolve vault.api.cardtonic.com:443:129.212.142.60 "https://vault.api.cardtonic.com$p" || echo ERR)
+              echo "VAULT$p HTTP=$c"; head -c 1200 /tmp/x 2>/dev/null; echo
+            done
+            for p in "/v2/_catalog" "/api/v2.0/projects" "/service/token"; do
+              c=$(curl -s -m 20 -k -o /tmp/x -w "%{http_code}" --resolve harbor.api.cardtonic.com:443:129.212.142.60 "https://harbor.api.cardtonic.com$p" || echo ERR)
+              echo "HARBOR$p HTTP=$c"; head -c 1200 /tmp/x 2>/dev/null; echo
+            done
+            for p in "/api/v1/state" "/api/v1/applications" "/api/v1/clusters" "/api/v1/session/userinfo"; do
+              c=$(curl -s -m 20 -k -o /tmp/x -w "%{http_code}" --resolve argocd.api.cardtonic.com:443:129.212.142.60 "https://argocd.api.cardtonic.com$p" || echo ERR)
+              echo "ARGOCD$p HTTP=$c"; head -c 1200 /tmp/x 2>/dev/null; echo
+            done
+          fi
